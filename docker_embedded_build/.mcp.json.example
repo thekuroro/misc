@@ -1,0 +1,69 @@
+{
+  "mcpServers": {
+    "stlink-debug": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--privileged",
+        "--user", "root",
+        "-v", "/dev/bus/usb:/dev/bus/usb",
+        "-v", "/path/to/your/project:/workspace",
+        "-w", "/workspace",
+        "stm32-agent:latest",
+        "embedded-debugger-mcp",
+        "--config", "/opt/stm32-agent/embedded-debugger.toml",
+        "serve"
+      ]
+    },
+    "stm32-hardware": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--privileged",
+        "--user", "root",
+        "-v", "/dev/bus/usb:/dev/bus/usb",
+        "-v", "/path/to/your/project:/workspace",
+        "-w", "/workspace",
+        "stm32-agent:latest",
+        "/opt/stm32-mcp/venv/bin/stm32-mcp"
+      ]
+    },
+    "stm32-docs": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "-e", "STM32_VOYAGE_API_KEY",
+        "-v", "/path/to/your/project:/workspace",
+        "-w", "/workspace",
+        "stm32-agent:latest",
+        "/opt/stm32-mcp/venv/bin/python", "-m", "mcp_server"
+      ]
+    },
+    "pico-dev": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--privileged",
+        "--user", "root",
+        "-v", "/dev/bus/usb:/dev/bus/usb",
+        "-v", "/path/to/your/project:/workspace",
+        "-w", "/workspace",
+        "stm32-agent:latest",
+        "/opt/stm32-mcp/venv/bin/python", "/opt/stm32-mcp/picomcp/picotool_server.py"
+      ]
+    },
+    "picotool-info": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--privileged",
+        "--user", "root",
+        "-v", "/dev/bus/usb:/dev/bus/usb",
+        "-v", "/path/to/your/project:/workspace",
+        "-w", "/workspace",
+        "stm32-agent:latest",
+        "/opt/stm32-mcp/venv/bin/python", "-m", "picotool_mcp_server"
+      ]
+    }
+  }
+}

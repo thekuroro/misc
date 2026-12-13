@@ -1,0 +1,124 @@
+# docker-compose.yml — stm32-agent (STM32 + RP2350 agent development image)
+#
+# Usage:
+#   Interactive dev shell:   docker compose run --rm dev
+#   Detached dev container:  docker compose up -d dev && docker compose exec dev bash
+#   Rebuild the image:       docker compose build
+#
+#   MCP servers (stdio — attach your agent's MCP client to stdin/stdout):
+#     docker compose run --rm -i stlink-debug
+#     docker compose run --rm -i stm32-hardware
+#     docker compose run --rm -i stm32-docs
+#     docker compose run --rm -i pico-dev
+#     docker compose run --rm -i picotool-info
+#
+#   Variables (put them in a .env file next to this compose file):
+#     PROJECT_DIR             host project directory mounted at /workspace (default: .)
+#     STM32_VOYAGE_API_KEY    required for the stm32-docs MCP to start
+
+x-image: &image stm32-agent:latest
+
+services:
+  # ---------------------------------------------------------------------------
+  # Interactive development shell (default service — starts with `docker compose up`)
+  # Runs as root so USB debuggers work and the mounted workspace is writable.
+  # Files created in the workspace will be root-owned on the host; to instead
+  # match your host user, comment `user: root` below and uncomment:
+  #   user: "${UID:-1000}:${GID:-1000}"
+  # (note: stm32-docs then cannot write its vector DB — use the stm32-docs
+  #  service for that MCP, which runs as stm32user.)
+  # ---------------------------------------------------------------------------
+  dev:
+    image: *image
+    build:
+      context: .
+      dockerfile: Dockerfile
+    user: root
+    init: true
+    stdin_open: true
+    tty: true
+    privileged: true
+    working_dir: /workspace
+    environment:
+      STM32_VOYAGE_API_KEY: ${STM32_VOYAGE_API_KEY:-}
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+      - /dev/bus/usb:/dev/bus/usb
+    command: bash
+
+  # ---------------------------------------------------------------------------
+  # MCP servers (stdio). Each one is launched on demand by an MCP client via
+  # `docker compose run --rm -i <service>` (profiles are enabled implicitly
+  # when a service is targeted by name). They never start on plain `up`.
+  # ---------------------------------------------------------------------------
+
+  # SWD debug MCP — STM32 *and* RP2040/RP235x via probe-rs (ST-Link/CMSIS-DAP)
+  stlink-debug:
+    image: *image
+    profiles: ["mcp"]
+    user: root
+    stdin_open: true
+    privileged: true
+    working_dir: /workspace
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+      - /dev/bus/usb:/dev/bus/usb
+    command:
+      - embedded-debugger-mcp
+      - --config
+      - /opt/stm32-agent/embedded-debugger.toml
+      - serve
+
+  # STM32 hardware workflow MCP — serial/VCP, live SWD memory, OpenOCD flash
+  stm32-hardware:
+    image: *image
+    profiles: ["mcp"]
+    user: root
+    stdin_open: true
+    privileged: true
+    working_dir: /workspace
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+      - /dev/bus/usb:/dev/bus/usb
+    command: ["/opt/stm32-mcp/venv/bin/stm32-mcp"]
+
+  # STM32 HAL documentation search MCP (needs STM32_VOYAGE_API_KEY; runs as
+  # stm32user so it can write its pre-downloaded ChromaDB)
+  stm32-docs:
+    image: *image
+    profiles: ["mcp"]
+    stdin_open: true
+    working_dir: /workspace
+    environment:
+      STM32_VOYAGE_API_KEY: ${STM32_VOYAGE_API_KEY:-}
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+    command: ["/opt/stm32-mcp/venv/bin/python", "-m", "mcp_server"]
+
+  # RP2040/RP2350 build/flash/serial MCP (picotool + ninja + serial monitor)
+  pico-dev:
+    image: *image
+    profiles: ["mcp"]
+    user: root
+    stdin_open: true
+    privileged: true
+    working_dir: /workspace
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+      - /dev/bus/usb:/dev/bus/usb
+    command:
+      - /opt/stm32-mcp/venv/bin/python
+      - /opt/stm32-mcp/picomcp/picotool_server.py
+
+  # RP2350 device info / partition tables / UF2-ELF analysis MCP
+  picotool-info:
+    image: *image
+    profiles: ["mcp"]
+    user: root
+    stdin_open: true
+    privileged: true
+    working_dir: /workspace
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+      - /dev/bus/usb:/dev/bus/usb
+    command: ["/opt/stm32-mcp/venv/bin/python", "-m", "picotool_mcp_server"]
