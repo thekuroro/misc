@@ -64,6 +64,19 @@
         "stm32-agent:latest",
         "/opt/stm32-mcp/venv/bin/python", "-m", "picotool_mcp_server"
       ]
+    },
+    "arduino": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--privileged",
+        "--user", "root",
+        "-v", "/dev/bus/usb:/dev/bus/usb",
+        "-v", "/path/to/your/project:/workspace",
+        "-w", "/workspace",
+        "stm32-agent:latest",
+        "arduino-mcp-server"
+      ]
     }
   }
 }

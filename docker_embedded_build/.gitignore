@@ -1,0 +1,14 @@
+# Build artifacts
+test_project/build/
+*.o
+*.elf
+*.uf2
+*.bin
+*.hex
+*.map
+
+# Secrets / local config
+.env
+
+# Session tooling (self-ignoring)
+.mimocode/

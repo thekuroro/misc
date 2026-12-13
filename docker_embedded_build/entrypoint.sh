@@ -13,6 +13,7 @@ stm32-agent — STM32CubeCLT + pico-sdk agent MCP servers
   stm32-docs             STM32 HAL documentation search (needs STM32_VOYAGE_API_KEY)
   pico-dev               RP2040/RP2350 build/flash/serial (picotool + ninja)
   picotool-info          RP2350 device info, partitions, UF2/ELF analysis
+  arduino                Arduino compile/upload/serial (AVR + STM32 cores)
   Workspace: /workspace  PICO_SDK_PATH: /opt/pico-sdk
 BANNER
 fi

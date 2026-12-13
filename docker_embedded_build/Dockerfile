@@ -13,8 +13,11 @@
 #   4. pico-dev (PicoMCP)    — RP2040/RP2350 build (ninja), flash (picotool),
 #                              serial monitor, device info/reboot
 #   5. picotool-info         — RP2350 deep info, partitions, UF2/ELF analysis
+#   6. arduino-mcp-server    — Arduino compile/upload/serial (arduino-cli:
+#                              official AVR boards + STM32 Arduino cores)
 #   + picotool 2.3.1, pico-sdk 2.3.1, openocd, stlink-tools,
-#     gcc-riscv64-unknown-elf (RP2350 Hazard3 core)
+#     gcc-riscv64-unknown-elf (RP2350 Hazard3 core), gdb-avr, avarice,
+#     arduino-cli with arduino:avr + STMicroelectronics:stm32 cores
 # =============================================================================
 
 # ---------- Stage 1: build the Rust debug MCP ----------
@@ -64,13 +67,53 @@ USER root
 #   stlink-tools              — st-info / st-flash used by stm32-mcp
 #   libgl1                    — runtime lib for opencv-python (stm32-mcp)
 #   gcc-riscv64-unknown-elf   — RP2350 Hazard3 RISC-V core builds (PICO_RISCV=1)
+#   xz-utils                  — extract the Node.js tarball
+#   gdb-avr, avarice          — AVR debug stack (avr-gdb + JTAGICE gdbserver)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-venv python3-pip \
         openocd \
         stlink-tools \
         libgl1 libgomp1 \
         gcc-riscv64-unknown-elf \
+        xz-utils \
+        gdb-avr \
+        avarice \
     && rm -rf /var/lib/apt/lists/*
+
+# --- Arduino support: Node.js + arduino-cli + board cores + MCP server ---
+# arduino-cli stores cores/toolchains under ARDUINO_DIRECTORIES_*; pointing
+# them at /opt/arduino keeps everything world-readable regardless of the
+# runtime HOME (image USER is stm32user).
+ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
+    ARDUINO_DIRECTORIES_DOWNLOADS=/opt/arduino/downloads \
+    ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
+    ARDUINO_CLI_PATH=arduino-cli \
+    ARDUINO_SKETCH_ROOT=/workspace
+
+# Node.js (runtime for arduino-mcp-server) + arduino-cli (official installer).
+# install.sh takes its target dir via the BINDIR env var (not a -b flag).
+ARG NODE_VERSION=22.14.0
+RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+        | tar -xJ -C /usr/local --strip-components=1 \
+    && node --version && npm --version \
+    && curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh \
+        | BINDIR=/usr/local/bin sh \
+    && arduino-cli version
+
+# Pre-install board cores so builds work offline:
+#   arduino:avr              — official AVR boards (Uno / Nano / Mega / ...)
+#   STMicroelectronics:stm32 — Arduino_Core_STM32 (Nucleo / Blue Pill / ...)
+ARG STM32_BOARD_INDEX=https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
+RUN mkdir -p /opt/arduino && chmod 777 /opt/arduino \
+    && arduino-cli core update-index --additional-urls "${STM32_BOARD_INDEX}" \
+    && arduino-cli core install arduino:avr \
+    && arduino-cli core install STMicroelectronics:stm32 \
+        --additional-urls "${STM32_BOARD_INDEX}" \
+    && arduino-cli core list
+
+# Arduino MCP server — compile / upload / serial sessions / board detection.
+RUN npm install -g arduino-mcp-server@0.2.8 \
+    && command -v arduino-mcp-server
 
 # --- MCP 1: embedded-debugger-mcp (SWD debug via probe-rs) ---
 # Covers STM32 *and* RP2040/RP235x (probe-rs built-in target registry).

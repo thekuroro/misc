@@ -122,3 +122,17 @@ services:
       - ${PROJECT_DIR:-.}:/workspace
       - /dev/bus/usb:/dev/bus/usb
     command: ["/opt/stm32-mcp/venv/bin/python", "-m", "picotool_mcp_server"]
+
+  # Arduino MCP — compile/upload/serial for official AVR boards + STM32
+  # Arduino cores (arduino-cli based)
+  arduino:
+    image: *image
+    profiles: ["mcp"]
+    user: root
+    stdin_open: true
+    privileged: true
+    working_dir: /workspace
+    volumes:
+      - ${PROJECT_DIR:-.}:/workspace
+      - /dev/bus/usb:/dev/bus/usb
+    command: ["arduino-mcp-server"]
