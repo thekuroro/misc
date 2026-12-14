@@ -69,6 +69,7 @@ USER root
 #   gcc-riscv64-unknown-elf   — RP2350 Hazard3 RISC-V core builds (PICO_RISCV=1)
 #   xz-utils                  — extract the Node.js tarball
 #   gdb-avr, avarice          — AVR debug stack (avr-gdb + JTAGICE gdbserver)
+#   openssh-client            — git clone over SSH (git@host:... remotes)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-venv python3-pip \
         openocd \
@@ -78,6 +79,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xz-utils \
         gdb-avr \
         avarice \
+        openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
 # --- Arduino support: Node.js + arduino-cli + board cores + MCP server ---
@@ -138,6 +140,19 @@ RUN git clone --depth 1 --branch "${PICO_SDK_REF}" \
     && git -C /opt/pico-sdk submodule update --init --depth 1 \
         lib/tinyusb lib/cyw43-driver lib/lwip lib/mbedtls lib/btstack \
     && picotool version
+
+# --- STM32Cube H5 firmware package (HAL, ThreadX, NetX Duo, FileX, USBX) ---
+# pqa_io_box builds against this package. Its CMake default is
+# $HOME/STM32Cube/Repository/STM32Cube_FW_H5_V<version>; the dev service runs as
+# root, so that is /root/STM32Cube (mounted as a named volume in the compose
+# file). Keep the version equal to cmake/versions.cmake in the project.
+ARG STM32_CUBE_H5_VERSION=1.7.0
+COPY scripts/fetch_stm32cube_h5.sh /usr/local/bin/fetch-stm32cube-h5
+RUN chmod 755 /usr/local/bin/fetch-stm32cube-h5 \
+    && mkdir -p /root/STM32Cube/Repository \
+    && fetch-stm32cube-h5 "v${STM32_CUBE_H5_VERSION}" \
+        "/root/STM32Cube/Repository/STM32Cube_FW_H5_V${STM32_CUBE_H5_VERSION}" \
+    && rm -f /usr/local/bin/fetch-stm32cube-h5
 
 # Prepare ownership BEFORE creating the venv so the python layers are written
 # as stm32user directly — a post-hoc chown -R would duplicate ~1.3GB of venv

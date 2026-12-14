@@ -44,6 +44,10 @@ services:
     volumes:
       - ${PROJECT_DIR:-.}:/workspace
       - /dev/bus/usb:/dev/bus/usb
+      # STM32Cube H5 firmware package (persists across container re-creation).
+      # Docker seeds an empty volume from the image's copy on first use; later
+      # image rebuilds do NOT refresh it (remove the volume to re-seed).
+      - stm32cube-h5:/root/STM32Cube
     command: bash
 
   # ---------------------------------------------------------------------------
@@ -136,3 +140,11 @@ services:
       - ${PROJECT_DIR:-.}:/workspace
       - /dev/bus/usb:/dev/bus/usb
     command: ["arduino-mcp-server"]
+
+# Must exist before `docker compose up`. It holds the STM32Cube H5 package, seeded
+# from the image's copy. On a new machine: docker volume create docker_embedded_build_stm32cube-h5
+# then copy the package into it (see the migration steps used on this host).
+volumes:
+  stm32cube-h5:
+    name: docker_embedded_build_stm32cube-h5
+    external: true
