@@ -15,6 +15,7 @@
 #   5. picotool-info         — RP2350 deep info, partitions, UF2/ELF analysis
 #   6. arduino-mcp-server    — Arduino compile/upload/serial (arduino-cli:
 #                              official AVR boards + STM32 Arduino cores)
+#   7. playwright + Chromium — headless browser tests (/opt/playwright-venv)
 #   + picotool 2.3.1, pico-sdk 2.3.1, openocd, stlink-tools,
 #     gcc-riscv64-unknown-elf (RP2350 Hazard3 core), gdb-avr, avarice,
 #     arduino-cli with arduino:avr + STMicroelectronics:stm32 cores
@@ -116,6 +117,19 @@ RUN mkdir -p /opt/arduino && chmod 777 /opt/arduino \
 # Arduino MCP server — compile / upload / serial sessions / board detection.
 RUN npm install -g arduino-mcp-server@0.2.8 \
     && command -v arduino-mcp-server
+
+# --- Playwright + Chromium: headless browser tests (e.g. pqa_io_box web UI) ---
+# Own venv so it never mixes with the MCP venv; browsers live in a shared,
+# world-readable path so the runtime user (stm32user) can launch them.
+# Run tests with /opt/playwright-venv/bin/python and pass the Chromium binary
+# (find it with: ls -d /opt/playwright-browsers/chromium-*/chrome-linux*/chrome).
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers
+ARG PLAYWRIGHT_VERSION=1.66.0
+RUN python3 -m venv /opt/playwright-venv \
+    && /opt/playwright-venv/bin/pip install --no-cache-dir "playwright==${PLAYWRIGHT_VERSION}" \
+    && /opt/playwright-venv/bin/playwright install --with-deps chromium \
+    && chmod -R a+rX /opt/playwright-browsers /opt/playwright-venv \
+    && rm -rf /var/lib/apt/lists/*
 
 # --- MCP 1: embedded-debugger-mcp (SWD debug via probe-rs) ---
 # Covers STM32 *and* RP2040/RP235x (probe-rs built-in target registry).
